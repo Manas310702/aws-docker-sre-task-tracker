@@ -34,7 +34,6 @@ jobs:
 
       - name: Login to Amazon ECR
         if: github.event_name == 'push'
-        id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and Push Flask Docker Image
@@ -47,9 +46,8 @@ jobs:
             222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker:latest
             222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker:${{ github.sha }}
 
-
   deploy:
-    name: Deploy to EC2 through AWS SSM
+    name: Deploy to EC2 with Automatic Rollback
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -61,13 +59,79 @@ jobs:
           role-to-assume: arn:aws:iam::222388410817:role/GitHubActionsECRPushRole
           aws-region: eu-north-1
 
-      - name: Deploy latest image through SSM
+      - name: Deploy and verify with rollback
+        shell: bash
         run: |
+          DEPLOY_SCRIPT=$(cat <<'SCRIPT'
+          set -eu
+
+          ECR_URI="222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker"
+          PROJECT_DIR="/home/ubuntu/aws-docker-sre-task-tracker"
+
+          aws ecr get-login-password --region eu-north-1 |
+            docker login --username AWS --password-stdin 222388410817.dkr.ecr.eu-north-1.amazonaws.com
+
+          cd "$PROJECT_DIR"
+
+          OLD_IMAGE_ID=$(docker inspect --format='{{.Image}}' flask-app)
+          docker tag "$OLD_IMAGE_ID" "$ECR_URI:rollback"
+
+          rollback() {
+            echo "Deployment failed. Restoring previous Flask image..."
+
+            docker tag "$OLD_IMAGE_ID" "$ECR_URI:latest"
+            docker compose up -d --no-deps flask-app
+
+            for i in $(seq 1 18); do
+              STATUS=$(docker inspect --format='{{.State.Health.Status}}' flask-app 2>/dev/null || echo "starting")
+
+              if [ "$STATUS" = "healthy" ]; then
+                echo "Rollback successful. Previous Flask version is healthy."
+                return 0
+              fi
+
+              sleep 10
+            done
+
+            echo "ERROR: Rollback container did not become healthy."
+            return 1
+          }
+
+          docker compose pull flask-app
+
+          if ! docker compose up -d --no-deps flask-app; then
+            rollback
+            exit 1
+          fi
+
+          for i in $(seq 1 18); do
+            STATUS=$(docker inspect --format='{{.State.Health.Status}}' flask-app 2>/dev/null || echo "starting")
+
+            if [ "$STATUS" = "healthy" ]; then
+              echo "Deployment successful. New Flask version is healthy."
+              exit 0
+            fi
+
+            if [ "$STATUS" = "unhealthy" ]; then
+              break
+            fi
+
+            echo "Waiting for Flask health check: $STATUS"
+            sleep 10
+          done
+
+          rollback
+          exit 1
+          SCRIPT
+          )
+
+          COMMANDS_JSON=$(jq -n --arg command "$DEPLOY_SCRIPT" '{commands: [$command]}')
+
           COMMAND_ID=$(aws ssm send-command \
             --region eu-north-1 \
             --instance-ids i-0c749b9e540b92995 \
             --document-name "AWS-RunShellScript" \
-            --parameters 'commands=["aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin 222388410817.dkr.ecr.eu-north-1.amazonaws.com && cd /home/ubuntu/aws-docker-sre-task-tracker && docker compose pull flask-app && docker compose up -d --no-deps flask-app"]' \
+            --parameters "$COMMANDS_JSON" \
             --query "Command.CommandId" \
             --output text)
 
