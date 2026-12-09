@@ -11,10 +11,11 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   build:
-    name: Build Flask Docker Image
+    name: Build and Push Flask Docker Image
     runs-on: ubuntu-latest
 
     steps:
@@ -24,10 +25,24 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Flask Docker image
+      - name: Configure AWS credentials
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::222388410817:role/GitHubActionsECRPushRole
+          aws-region: eu-north-1
+
+      - name: Login to Amazon ECR
+        if: github.event_name == 'push'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Flask Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
-          push: false
-          tags: aws-docker-sre-task-tracker-flask-app:latest
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker:latest
+            222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker:${{ github.sha }}
