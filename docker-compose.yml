@@ -1,7 +1,7 @@
 
 services:
   flask-app:
-    build: .
+    image: 222388410817.dkr.ecr.eu-north-1.amazonaws.com/aws-docker-sre-task-tracker:latest
     container_name: flask-app
     restart: unless-stopped
     healthcheck:
