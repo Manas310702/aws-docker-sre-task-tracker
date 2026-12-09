@@ -67,7 +67,7 @@ jobs:
             --region eu-north-1 \
             --instance-ids i-0c749b9e540b92995 \
             --document-name "AWS-RunShellScript" \
-            --parameters 'commands=["cd /home/ubuntu/aws-docker-sre-task-tracker && docker compose pull flask-app && docker compose up -d --no-deps flask-app"]' \
+            --parameters 'commands=["aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin 222388410817.dkr.ecr.eu-north-1.amazonaws.com && cd /home/ubuntu/aws-docker-sre-task-tracker && docker compose pull flask-app && docker compose up -d --no-deps flask-app"]' \
             --query "Command.CommandId" \
             --output text)
 
