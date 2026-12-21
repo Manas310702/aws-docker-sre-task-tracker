@@ -87,3 +87,30 @@ For isolated recovery testing:
 - MySQL isolated restore test: Passed (databases, tables, and records verified).
 - Redis isolated restore test: Passed (RDB loaded, key count and value verified).
 - Temporary restore containers removed after validation.
+
+## 8. GitHub Encrypted Backup Recovery
+
+### Monitoring backups
+- File: backups/monitoring_backups.tar.gz.enc
+- Encryption: AES-256-CBC with PBKDF2.
+- Decrypt using the separately stored encryption password.
+- Extract the archive and restore Grafana and Prometheus into new Docker volumes.
+- Restore the anonymous volume only after identifying its original purpose.
+
+### Environment configuration
+- File: backups/secure_config.enc
+- Contains encrypted .env and grafana/smtp.env.
+- Decrypt using its separately stored encryption password.
+- Restore files with permissions 600.
+- Never commit decrypted configuration files.
+
+### Rebuild requirements
+1. Install Docker and Docker Compose.
+2. Clone this GitHub repository.
+3. Restore environment configuration.
+4. Rebuild and start application services.
+5. Restore database and monitoring data.
+6. Verify application, database and monitoring health.
+
+Never overwrite existing production volumes during recovery testing.
+Keep encryption passwords separately from GitHub and AWS.
