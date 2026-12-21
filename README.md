@@ -131,3 +131,11 @@ See [RECOVERY.md](RECOVERY.md) for recovery procedures.
 [GitHub Profile](https://github.com/Manas310702)
 
 [Project Repository](https://github.com/Manas310702/aws-docker-sre-task-tracker)
+
+## Monitoring Dashboard Screenshots
+
+### AWS EC2 – SRE Monitoring
+![EC2 SRE Monitoring](screenshots/ec2-sre-monitoring.png)
+
+### Docker Container Monitoring
+![Docker Container Monitoring](screenshots/docker-container-monitoring.png)
