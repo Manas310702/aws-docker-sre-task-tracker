@@ -33,7 +33,7 @@ flowchart TD
     F --> M[(MySQL Database)]
     F --> R[(Redis)]
 
-    subgraph AWS EC2
+    subgraph "AWS EC2"
         N
         F
         M
